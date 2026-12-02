@@ -1,3 +1,8 @@
 .DS_Store
 __pycache__/
 *.pyc
+# fuera del repo: solo código, video final y plano
+*.skp
+Plaza_Vibramente_miniatura.png
+vista-general-sketchup.jpg
+recorrido/*.jpg

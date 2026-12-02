@@ -374,7 +374,11 @@ def verif_rows():
 # ---------------------------------------------------------------- HTML
 CSS = open(os.path.join(HERE, "estilo.css"), encoding="utf-8").read()
 
-html = f"""<title>Plaza Vibramente · Plano A-01</title>
+html = f"""<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plaza Vibramente · Plano A-01</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..900&family=IBM+Plex+Mono:wght@400;600&display=swap">

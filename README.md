@@ -1,6 +1,8 @@
 # Plaza Vibramente
 
-Anteproyecto de la **Plaza Comercial Deportiva "Vibramente"** en Puembo, Quito (Ecuador), frente a la Calle Antonio Arias. El proyecto partió de un boceto a mano. Aquí están el plano con las medidas comprobadas, un modelo 3D para recorrer, el modelo editable de SketchUp y un video de visita guiada.
+Anteproyecto de la **Plaza Comercial Deportiva "Vibramente"** en Puembo, Quito (Ecuador), frente a la Calle Antonio Arias. Incluye el plano con las medidas comprobadas a partir del boceto, el video de visita guiada y el código que genera ambos.
+
+**Ver en línea:** https://jsalgadoa010-debug.github.io/plaza-vibramente/
 
 ![Implantación general](plano-vibramente-implantacion.png)
 
@@ -16,25 +18,27 @@ Anteproyecto de la **Plaza Comercial Deportiva "Vibramente"** en Puembo, Quito (
 | Jardín Vibra (yoga y funcional) | 576 m² |
 | Parqueaderos | 71 puestos (3 para personas con discapacidad) |
 
-## Archivos
+## Contenido
 
-| Archivo | Qué es |
-|---|---|
-| [`plano-vibramente.html`](plano-vibramente.html) · [`.pdf`](plano-vibramente.pdf) | Plano A-01 (implantación) y A-02 (plantas de la plaza), cuadro de áreas y comprobación del boceto |
-| [`generar_plano.py`](generar_plano.py) · [`estilo.css`](estilo.css) | Generador del plano: todas las medidas están en este script |
-| [`vibramente-3d.html`](vibramente-3d.html) | Modelo 3D interactivo para recorrer en primera persona (teclado, ratón o táctil) |
-| [`Plaza_Vibramente.skp`](Plaza_Vibramente.skp) | Modelo editable de SketchUp, en metros, con 11 etiquetas y 4 escenas |
-| [`recorrido/Vibramente_visita_guiada.mp4`](recorrido/Vibramente_visita_guiada.mp4) | Video de visita guiada (75 s, 1280×720, sin audio) |
-| [`recorrido/`](recorrido/) | Tomas del recorrido a la altura de los ojos |
-| [`video_tour/`](video_tour/) | Scripts que generan el video a partir del modelo 3D |
+**Plano**
+- [`plano-vibramente.html`](plano-vibramente.html) y [`plano-vibramente.pdf`](plano-vibramente.pdf): lámina A-01 (implantación), lámina A-02 (plantas de la plaza), cuadro de áreas y comprobación del boceto.
+- [`plano-vibramente-implantacion.png`](plano-vibramente-implantacion.png): imagen de la implantación.
+
+**Video**
+- [`recorrido/Vibramente_visita_guiada.mp4`](recorrido/Vibramente_visita_guiada.mp4): visita guiada de 75 s en 1280×720, sin audio.
+
+**Código**
+- [`generar_plano.py`](generar_plano.py) y [`estilo.css`](estilo.css): generan el plano. Todas las medidas están en el script.
+- [`vibramente-3d.html`](vibramente-3d.html): modelo 3D a escala para recorrer en primera persona. Es también la base del video.
+- [`video_tour/`](video_tour/): ruta de cámara, render de cuadros y codificación del video.
 
 ## Cómo regenerar
 
 ```bash
-# Plano (HTML)
+# Plano
 python3 generar_plano.py
 
-# Video de visita guiada (necesita Google Chrome y ffmpeg)
+# Video (necesita Google Chrome y ffmpeg)
 bash video_tour/render.sh /tmp/vibtour recorrido/Vibramente_visita_guiada.mp4
 ```
 
