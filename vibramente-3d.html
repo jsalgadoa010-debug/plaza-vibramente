@@ -1,0 +1,757 @@
+<title>Vibramente 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..900&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Recorrido en primera persona: escena a pantalla completa, HUD oscuro translúcido. Tema único deliberado. */
+:root {
+  color-scheme: dark;
+  --bg: #0e1412;
+  --panel: rgba(14, 20, 18, .78);
+  --panel-2: rgba(255, 255, 255, .08);
+  --fg: #f2f5f3;
+  --muted: #a9b6b0;
+  --accent: #3fbf8a;
+  --accent-ink: #062a1c;
+  --line: rgba(255, 255, 255, .16);
+  --f-display: "Archivo", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-display); overflow: hidden; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.hud { position: fixed; z-index: 5; }
+.panel { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 10px; }
+#top { top: calc(env(safe-area-inset-top, 0px) + 12px); left: max(12px, env(safe-area-inset-left, 0px)); padding: 10px 14px; max-width: min(360px, calc(100vw - 220px)); }
+#top .eyebrow { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+#top h1 { margin: 1px 0 4px; font-size: 22px; font-weight: 900; font-stretch: 75%; letter-spacing: .03em; color: var(--accent); line-height: 1; }
+#zone { font-size: 15px; font-weight: 700; }
+#coords { font-family: var(--f-mono); font-size: 11px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+#mapbox { top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(12px, env(safe-area-inset-right, 0px)); padding: 8px; }
+#map { display: block; width: 150px; height: 167px; cursor: crosshair; border-radius: 4px; }
+#mapbox small { display: block; font-size: 10.5px; color: var(--muted); text-align: center; margin-top: 5px; }
+#bar { left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); padding: 6px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); }
+button { font: inherit; color: var(--fg); background: var(--panel-2); border: 1px solid transparent; border-radius: 7px; padding: 7px 11px; font-size: 13px; font-weight: 600; cursor: pointer; }
+button:hover { background: rgba(255,255,255,.16); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.on { background: var(--accent); color: var(--accent-ink); }
+.sep { width: 1px; background: var(--line); margin: 3px 2px; }
+#help { left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 70px); padding: 9px 12px; font-size: 12px; color: var(--muted); line-height: 1.65; }
+#help kbd { font-family: var(--f-mono); font-size: 11px; color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+#lift { left: 50%; top: 58%; transform: translateX(-50%); padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: 14px; }
+#lift button { background: var(--accent); color: var(--accent-ink); }
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .45s; z-index: 6; }
+#cross { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,.75); box-shadow: 0 0 0 1px rgba(0,0,0,.35); pointer-events: none; }
+#joy { left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); width: 120px; height: 120px; border-radius: 50%; background: rgba(14,20,18,.45); border: 1px solid var(--line); touch-action: none; }
+#knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(63,191,138,.85); }
+#intro { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(8, 12, 10, .55);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#intro .card { max-width: 460px; padding: 24px 24px 20px; }
+#intro .eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+#intro h2 { margin: 4px 0 6px; font-size: 40px; font-weight: 900; font-stretch: 75%; color: var(--accent); line-height: 1; letter-spacing: .02em; }
+#intro p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+#intro ul { margin: 0 0 18px; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13.5px; }
+#intro li { display: flex; gap: 10px; }
+#intro li b { min-width: 118px; font-family: var(--f-mono); font-size: 12px; color: var(--fg); }
+#start { width: 100%; background: var(--accent); color: var(--accent-ink); font-size: 16px; font-weight: 800; padding: 12px; }
+#err { position: fixed; inset: 0; display: grid; place-items: center; z-index: 9; background: var(--bg); padding: 24px; text-align: center; color: var(--muted); }
+.touch-only { display: none; }
+body.touch .touch-only { display: block; }
+body.touch .desk-only { display: none !important; }
+@media (max-width: 640px) {
+  #map { width: 96px; height: 107px; }
+  #mapbox small { display: none; }
+  #top { max-width: calc(100vw - 150px); }
+  #top h1 { font-size: 18px; }
+  #zone { font-size: 13px; }
+  button { padding: 6px 8px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { #fade { transition: none; } }
+</style>
+
+<canvas id="c" tabindex="0" aria-label="Modelo 3D de la Plaza Vibramente"></canvas>
+<div id="fade"></div>
+<div id="cross" class="hud desk-only"></div>
+
+<div id="top" class="hud panel">
+  <div class="eyebrow">Recorrido 3D · Puembo</div>
+  <h1>VIBRAMENTE</h1>
+  <div id="zone">Calle Antonio Arias</div>
+  <div id="coords">x 29.0 m · y −3.0 m · nivel ±0.00</div>
+</div>
+
+<div id="mapbox" class="hud panel">
+  <canvas id="map" width="300" height="334" aria-label="Minimapa: toca para ir a ese punto"></canvas>
+  <small>Clic en el mapa para ir</small>
+</div>
+
+<div id="help" class="hud panel desk-only">
+  <kbd>W A S D</kbd> o flechas: caminar · <kbd>Shift</kbd>: correr<br>
+  Ratón: mirar (clic en la escena) · <kbd>Esc</kbd>: soltar ratón<br>
+  <kbd>E</kbd>: ascensor · Dron: <kbd>Espacio</kbd> sube, <kbd>Q</kbd> baja
+</div>
+
+<div id="joy" class="hud touch-only" aria-hidden="true"><div id="knob"></div></div>
+
+<div id="lift" class="hud panel" hidden>
+  <span id="liftTxt">Ascensor</span><button id="liftBtn" type="button">Subir</button>
+</div>
+
+<div id="bar" class="hud panel" role="toolbar" aria-label="Puntos de vista">
+  <button type="button" data-v="entrada">Entrada</button>
+  <button type="button" data-v="plaza">Galería</button>
+  <button type="button" data-v="alta">Planta alta</button>
+  <button type="button" data-v="cancha">Cancha</button>
+  <button type="button" data-v="cafe">Café</button>
+  <button type="button" data-v="jardin">Jardín</button>
+  <span class="sep"></span>
+  <button type="button" id="mode">Dron</button>
+  <button type="button" id="labels" class="on">Etiquetas</button>
+</div>
+
+<div id="intro">
+  <div class="card panel">
+    <div class="eyebrow">Plaza comercial deportiva · modelo a escala</div>
+    <h2>Recorre Vibramente</h2>
+    <p>Lote de 90 × 100 m construido con las medidas del plano A-01: cancha de fútbol 7, plaza comercial de 2 pisos con 8 locales, pizzería, container café y jardín.</p>
+    <ul class="desk-only">
+      <li><b>W A S D</b>caminar (Shift para correr)</li>
+      <li><b>Ratón</b>mirar alrededor</li>
+      <li><b>E</b>usar el ascensor de la plaza</li>
+      <li><b>Minimapa</b>clic para ir a cualquier punto</li>
+    </ul>
+    <ul class="touch-only">
+      <li><b>Joystick</b>caminar</li>
+      <li><b>Arrastrar</b>mirar alrededor</li>
+      <li><b>Minimapa</b>toca para ir a un punto</li>
+    </ul>
+    <button id="start" type="button">Empezar recorrido</button>
+  </div>
+</div>
+<div id="err" hidden>Este navegador no pudo iniciar el modelo 3D (WebGL no disponible). Prueba con Chrome, Safari o Edge actualizados.</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+"use strict";
+const $ = (s) => document.querySelector(s);
+const isTouch = matchMedia("(pointer: coarse)").matches || ("ontouchstart" in window && navigator.maxTouchPoints > 0);
+if (isTouch) document.body.classList.add("touch");
+if (!window.THREE) { $("#err").hidden = false; return; }
+const T = THREE;
+const canvas = $("#c");
+let renderer;
+try { renderer = new T.WebGLRenderer({ canvas, antialias: true }); } catch (e) { $("#err").hidden = false; return; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(72, 1, 0.2, 3000);
+camera.rotation.order = "YXZ";
+
+// ------------------------------------------------------------ coordenadas
+// Plano: x oeste→este (0..90), y norte(calle)→sur (0..100), en metros. Three: X=x-45, Z=y-50.
+const X = (x) => x - 45, Z = (y) => y - 50;
+let seed = 7;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+// ------------------------------------------------------------ cielo y luz
+(function sky() {
+  const c = document.createElement("canvas"); c.width = 2; c.height = 256;
+  const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, "#4f93cf"); gr.addColorStop(0.5, "#9cc6e6"); gr.addColorStop(1, "#d9e7ea");
+  g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
+  scene.background = new T.CanvasTexture(c);
+})();
+scene.fog = new T.Fog(0xd3e3e8, 220, 1300);
+scene.add(new T.HemisphereLight(0xe4f1ff, 0x5d6b44, 0.62));
+const sun = new T.DirectionalLight(0xfff1d6, 0.8);
+sun.position.set(38, 95, -28);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 260 });
+sun.shadow.bias = -0.0005;
+scene.add(sun); scene.add(sun.target);
+
+// ------------------------------------------------------------ materiales
+const M = (c, o) => new T.MeshLambertMaterial(Object.assign({ color: c }, o || {}));
+const glass = new T.MeshPhongMaterial({ color: 0x9fd0e0, transparent: true, opacity: 0.28, shininess: 90, depthWrite: false, side: T.DoubleSide });
+function stripeTex() {
+  const c = document.createElement("canvas"); c.width = 128; c.height = 4;
+  const x = c.getContext("2d");
+  for (let i = 0; i < 128; i += 8) { x.fillStyle = "#ffffff"; x.fillRect(i, 0, 5, 4); x.fillStyle = "#cfcfcf"; x.fillRect(i + 5, 0, 3, 4); }
+  const t = new T.CanvasTexture(c); return t;
+}
+const corr = stripeTex();
+const mat = {
+  extPB: M(0x1d5f4c, { map: corr }), extPA: M(0xd8b071, { map: corr }), inner: M(0xf3f0ea), fascia: M(0x1b2421),
+  slab: M(0xcfcac0), roof: M(0x8f9396), pzWall: M(0xf1e4cf), pzBand: M(0xc1623a), wood: M(0x8a6a45), wood2: M(0xb88a58),
+  stone: M(0xb9ae9a), metal: M(0x9aa3a8), dark: M(0x2a2f33), white: M(0xffffff), pole: M(0x5b6268),
+  turfEdge: M(0x5f8f4d), trunk: M(0x6e5639), leaf1: M(0x5f9147, { flatShading: true }), leaf2: M(0x76a85a, { flatShading: true }),
+  serv: M(0xa8a6b0), rubber: M(0x34383b), lift: M(0xb9c2c6), lamp: M(0xffffff, { emissive: 0xfff4c8, emissiveIntensity: 0.9 })
+};
+
+// ------------------------------------------------------------ utilidades de geometría y colisiones
+function addMesh(geo, m, x, h, y, cast = true) {
+  const o = new T.Mesh(geo, m); o.position.set(X(x), h, Z(y));
+  if (cast) { o.castShadow = true; o.receiveShadow = true; }
+  scene.add(o); return o;
+}
+function box(x0, y0, x1, y1, h0, h1, m, cast = true) {
+  return addMesh(new T.BoxGeometry(Math.abs(x1 - x0), h1 - h0, Math.abs(y1 - y0)), m, (x0 + x1) / 2, (h0 + h1) / 2, (y0 + y1) / 2, cast);
+}
+const segs = [];
+function seg(ax, ay, bx, by, l, t) { segs.push({ ax, ay, bx, by, l, t: t || 0.1 }); }
+function solid(x0, y0, x1, y1, l = 0) { seg(x0, y0, x1, y0, l); seg(x1, y0, x1, y1, l); seg(x1, y1, x0, y1, l); seg(x0, y1, x0, y0, l); }
+// muro recto con vanos (gaps en coordenadas absolutas a lo largo del muro)
+function wall(x0, y0, x1, y1, h0, h1, m, o = {}) {
+  const t = o.t || 0.2, gaps = o.gaps || [], lv = o.level || 0, col = o.collide !== false;
+  const horiz = Math.abs(y1 - y0) < 1e-6;
+  const a0 = horiz ? Math.min(x0, x1) : Math.min(y0, y1), a1 = horiz ? Math.max(x0, x1) : Math.max(y0, y1);
+  let pcs = [[a0, a1]];
+  for (const [ga, gb] of gaps) {
+    const np = [];
+    for (const [p, q] of pcs) { if (gb <= p || ga >= q) { np.push([p, q]); continue; } if (ga > p) np.push([p, ga]); if (gb < q) np.push([gb, q]); }
+    pcs = np;
+  }
+  for (const [p, q] of pcs) {
+    if (q - p < 0.01) continue;
+    if (horiz) { box(p, y0 - t / 2, q, y0 + t / 2, h0, h1, m); if (col) seg(p, y0, q, y0, lv, t); }
+    else { box(x0 - t / 2, p, x0 + t / 2, q, h0, h1, m); if (col) seg(x0, p, x0, q, lv, t); }
+  }
+}
+const R = 0.35;
+function resolve(p, lv) {
+  for (let it = 0; it < 3; it++) {
+    for (const s of segs) {
+      if (s.l !== lv) continue;
+      const r = R + s.t / 2, vx = s.bx - s.ax, vy = s.by - s.ay, L2 = vx * vx + vy * vy;
+      let u = L2 > 0 ? ((p.x - s.ax) * vx + (p.y - s.ay) * vy) / L2 : 0;
+      u = u < 0 ? 0 : u > 1 ? 1 : u;
+      const cx = s.ax + u * vx, cy = s.ay + u * vy;
+      let dx = p.x - cx, dy = p.y - cy; const d2 = dx * dx + dy * dy;
+      if (d2 < r * r) { let d = Math.sqrt(d2); if (d < 1e-5) { dx = 1; dy = 0; d = 1; } p.x = cx + dx / d * r; p.y = cy + dy / d * r; }
+    }
+  }
+}
+function textTex(lines, w, h, bg, fg, opts = {}) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
+  g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle";
+  const fam = '"Archivo", "Arial Narrow", Arial, sans-serif';
+  if (lines.length === 1) { g.font = `800 ${opts.size || h * 0.55}px ${fam}`; g.fillText(lines[0], w / 2, h / 2 + 2); }
+  else {
+    g.font = `800 ${opts.size || h * 0.42}px ${fam}`; g.fillText(lines[0], w / 2, h * 0.38);
+    g.globalAlpha = 0.85; g.font = `600 ${(opts.size || h * 0.42) * 0.52}px ${fam}`; g.fillText(lines[1], w / 2, h * 0.76);
+  }
+  const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
+}
+// letrero plano. rot: 'N' mira al norte, 'S' al sur, 'E' al este, 'W' al oeste
+function sign(lines, x, y, h, w, hh, rot, bg, fg, px = 512) {
+  const tex = textTex(lines, px, Math.round(px * hh / w), bg, fg);
+  const m = new T.Mesh(new T.PlaneGeometry(w, hh), new T.MeshLambertMaterial({ map: tex, transparent: !bg }));
+  m.position.set(X(x), h, Z(y));
+  m.rotation.y = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 }[rot];
+  scene.add(m); return m;
+}
+const labelGroup = new T.Group(); scene.add(labelGroup);
+function label(title, sub, x, y, h) {
+  const tex = textTex([title, sub], 640, 170, null, "#ffffff");
+  const c = tex.image, g = c.getContext("2d");
+  // fondo redondeado
+  const bgc = document.createElement("canvas"); bgc.width = 640; bgc.height = 170;
+  const b = bgc.getContext("2d"); b.fillStyle = "rgba(14,20,18,0.78)";
+  const r = 26; b.beginPath(); b.moveTo(r, 0); b.arcTo(640, 0, 640, 170, r); b.arcTo(640, 170, 0, 170, r); b.arcTo(0, 170, 0, 0, r); b.arcTo(0, 0, 640, 0, r); b.fill();
+  b.drawImage(c, 0, 0); const t2 = new T.CanvasTexture(bgc);
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: t2, depthWrite: false }));
+  sp.scale.set(5.6, 1.5, 1); sp.position.set(X(x), h, Z(y)); labelGroup.add(sp);
+}
+
+// ------------------------------------------------------------ suelo: el plano A-01 pintado como textura
+const G = document.createElement("canvas"); G.width = G.height = 2048;
+const g = G.getContext("2d");
+g.setTransform(2048 / 90, 0, 0, 2048 / 100, 0, 0);
+const fr = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(x0, y0, x1 - x0, y1 - y0); };
+function speck(x0, y0, x1, y1, n, cols, s = 0.16) {
+  for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(x0 + rnd() * (x1 - x0), y0 + rnd() * (y1 - y0), s, s); }
+}
+fr(0, 0, 90, 100, "#6c9549"); speck(0, 0, 90, 100, 30000, ["#638c43", "#76a052", "#6a8f48", "#7ba556"]);
+fr(2, 80, 34, 98, "#7aa857"); speck(2, 80, 34, 98, 3000, ["#71a050", "#85b161"]);
+const ASPH = [[26, 0, 32, 67], [7, 22, 26, 28], [7, 28, 13, 67], [7, 67, 88, 73], [32, 62, 87, 67], [2, 73, 87, 78], [2, 29, 7, 66.5]];
+for (const r of ASPH) { fr(...r, "#53575b"); speck(...r, Math.round((r[2] - r[0]) * (r[3] - r[1]) * 6), ["#5e6367", "#4a4e52"], 0.12); }
+const PAVE = [[24, 0, 26, 29], [7, 20, 24, 22], [32, 60, 88, 62], [2, 78, 88, 80]];
+function paving(x0, y0, x1, y1, c, j, step = 1) {
+  fr(x0, y0, x1, y1, c); g.strokeStyle = j; g.lineWidth = 0.035; g.beginPath();
+  for (let x = x0; x <= x1; x += step) { g.moveTo(x, y0); g.lineTo(x, y1); }
+  for (let y = y0; y <= y1; y += step) { g.moveTo(x0, y); g.lineTo(x1, y); }
+  g.stroke();
+}
+for (const r of PAVE) paving(...r, "#d8d0bf", "#c2b8a4");
+// plaza: piso
+paving(13, 29, 26, 67, "#e3ddd0", "#cfc7b6", 0.8);
+fr(13, 29, 23, 34, "#bdb4a2");
+fr(13, 34, 23, 46, "#3a3e42");                 // L-01 gym: caucho
+paving(13, 46, 23, 53, "#c7a77a", "#b08f63", 0.6); // L-02 brunch: madera
+fr(13, 53, 23, 60, "#e3eaec"); fr(13, 60, 23, 67, "#dadfe9");
+// pizzería y terraza
+paving(8, 10, 24, 20, "#b8683f", "#9d5532", 0.5);
+g.fillStyle = "#cfba96"; g.beginPath(); g.moveTo(8, 10);
+for (let i = 0; i <= 32; i++) { const x = 8 + i * 0.5; g.lineTo(x, 10 - 4.4 * Math.sin(Math.PI * (x - 8) / 16)); }
+g.closePath(); g.fill();
+// café, servicios
+fr(38.5, 88, 64, 94, "#a9a7a0"); fr(73.5, 87.5, 86.5, 94.5, "#a9a7a0");
+// deck
+fr(36, 81, 66, 88, "#a9784a"); g.strokeStyle = "#8d613a"; g.lineWidth = 0.04; g.beginPath();
+for (let y = 81; y <= 88; y += 0.45) { g.moveTo(36, y); g.lineTo(66, y); } g.stroke();
+// área deportiva + campo
+fr(32, 6, 88, 60, "#527d42");
+for (let i = 0; i < 13; i++) fr(34 + i * 4, 14, 38 + i * 4, 52, i % 2 ? "#3c8433" : "#46913b");
+g.strokeStyle = "#ffffff"; g.lineWidth = 0.14; g.beginPath();
+g.rect(34, 14, 52, 38); g.moveTo(60, 14); g.lineTo(60, 52);
+g.rect(34, 21, 10, 24); g.rect(34, 28, 4, 10); g.rect(76, 21, 10, 24); g.rect(82, 28, 4, 10); g.stroke();
+g.beginPath(); g.arc(60, 33, 6, 0, Math.PI * 2); g.stroke();
+g.fillStyle = "#fff"; for (const [x, y] of [[60, 33], [42, 33], [78, 33]]) { g.beginPath(); g.arc(x, y, 0.25, 0, 7); g.fill(); }
+// demarcación vial
+g.strokeStyle = "#f1d24a"; g.lineWidth = 0.12; g.setLineDash([1.4, 1]); g.beginPath();
+g.moveTo(29, 0.5); g.lineTo(29, 66.5); g.moveTo(7.5, 70); g.lineTo(87.5, 70); g.moveTo(10, 28.5); g.lineTo(10, 66.5); g.moveTo(7.5, 25); g.lineTo(25.5, 25);
+g.stroke(); g.setLineDash([]);
+// parqueaderos
+g.strokeStyle = "#f4f4f4"; g.lineWidth = 0.12; g.beginPath();
+for (let i = 0; i <= 22; i++) { g.moveTo(32 + i * 2.5, 62); g.lineTo(32 + i * 2.5, 67); }
+for (let i = 0; i <= 34; i++) { g.moveTo(2 + i * 2.5, 73); g.lineTo(2 + i * 2.5, 78); }
+for (let i = 0; i <= 15; i++) { g.moveTo(2, 29 + i * 2.5); g.lineTo(7, 29 + i * 2.5); }
+g.stroke();
+for (const i of [5, 6, 7]) {
+  fr(2 + i * 2.5 + 0.08, 73.1, 2 + (i + 1) * 2.5 - 0.08, 77.9, "#2f6fb8");
+  g.fillStyle = "#fff"; g.beginPath(); g.arc(2 + (i + 0.5) * 2.5, 75.5, 0.7, 0, 7); g.fill();
+  g.fillStyle = "#2f6fb8"; g.beginPath(); g.arc(2 + (i + 0.5) * 2.5, 75.5, 0.5, 0, 7); g.fill();
+}
+// flechas en ingreso
+g.fillStyle = "#ffffff";
+function arrow(x, y, dir) { g.beginPath(); g.moveTo(x, y + dir * 1.6); g.lineTo(x - 0.7, y); g.lineTo(x - 0.25, y); g.lineTo(x - 0.25, y - dir * 1.6); g.lineTo(x + 0.25, y - dir * 1.6); g.lineTo(x + 0.25, y); g.lineTo(x + 0.7, y); g.closePath(); g.fill(); }
+arrow(30.5, 9, 1); arrow(27.5, 9, -1); arrow(30.5, 40, 1); arrow(27.5, 40, -1);
+// jardín: sendero circular y mats de yoga
+g.strokeStyle = "#d7ccb5"; g.lineWidth = 1.1; g.beginPath(); g.arc(18, 89, 6.2, 0, 7); g.stroke();
+const MATS = ["#e0703f", "#5b7fd6", "#c94f86", "#3fa38a", "#e3b23c", "#7a5ad0"];
+for (let i = 0; i < 10; i++) {
+  const a = i / 10 * Math.PI * 2; g.save(); g.translate(18 + Math.cos(a) * 3.4, 89 + Math.sin(a) * 3.4); g.rotate(a + Math.PI / 2);
+  g.fillStyle = MATS[i % MATS.length]; g.fillRect(-0.32, -0.9, 0.64, 1.8); g.restore();
+}
+const groundTex = new T.CanvasTexture(G); groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const lotGround = new T.Mesh(new T.PlaneGeometry(90, 100), new T.MeshLambertMaterial({ map: groundTex }));
+lotGround.rotation.x = -Math.PI / 2; lotGround.receiveShadow = true; scene.add(lotGround);
+
+// entorno: pasto exterior, calle, acera
+const outer = new T.Mesh(new T.PlaneGeometry(4000, 4000), M(0x678a46));
+outer.rotation.x = -Math.PI / 2; outer.position.y = -0.25; outer.receiveShadow = true; scene.add(outer);
+(function street() {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 64; const s = c.getContext("2d");
+  s.fillStyle = "#4b4f53"; s.fillRect(0, 0, 256, 64);
+  for (let i = 0; i < 600; i++) { s.fillStyle = i % 2 ? "#55595d" : "#43474b"; s.fillRect(Math.random() * 256, Math.random() * 64, 1.5, 1.5); }
+  s.fillStyle = "#f1d24a"; s.fillRect(0, 31, 120, 2.5);
+  const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.repeat.set(40, 1);
+  const m = new T.Mesh(new T.PlaneGeometry(1000, 10.5), new T.MeshLambertMaterial({ map: t }));
+  m.rotation.x = -Math.PI / 2; m.position.set(0, 0.01, Z(-6.75)); m.receiveShadow = true; scene.add(m);
+  const sw = new T.Mesh(new T.PlaneGeometry(1000, 1.5), M(0xcfc8b8)); sw.rotation.x = -Math.PI / 2; sw.position.set(0, 0.02, Z(-0.75)); scene.add(sw);
+  const sw2 = new T.Mesh(new T.PlaneGeometry(1000, 2), M(0xcfc8b8)); sw2.rotation.x = -Math.PI / 2; sw2.position.set(0, 0.02, Z(-13)); scene.add(sw2);
+})();
+
+// ------------------------------------------------------------ cerramiento del lote
+wall(0, 0, 24, 0, 0, 1.0, mat.stone, { t: 0.3 }); wall(32, 0, 90, 0, 0, 1.0, mat.stone, { t: 0.3 });
+wall(0, 0, 0, 100, 0, 2.4, mat.stone, { t: 0.3 }); wall(90, 0, 90, 100, 0, 2.4, mat.stone, { t: 0.3 }); wall(0, 100, 90, 100, 0, 2.4, mat.stone, { t: 0.3 });
+// tótem de ingreso
+box(33.6, 2.2, 36.4, 2.8, 0, 5, M(0x1d5f4c)); solid(33.6, 2.2, 36.4, 2.8);
+sign(["VIBRAMENTE", "plaza comercial deportiva"], 35, 2.17, 3.6, 2.6, 1.3, "N", "#1d5f4c", "#ffffff", 512);
+sign(["VIBRAMENTE", "plaza comercial deportiva"], 35, 2.83, 3.6, 2.6, 1.3, "S", "#1d5f4c", "#ffffff", 512);
+
+// ------------------------------------------------------------ plaza comercial (2 pisos)
+const PB = [["L-01", "Gym", 34, 46], ["L-02", "Brunch", 46, 53], ["L-03", "Fisioterapia", 53, 60], ["L-04", "Biohacking", 60, 67]];
+const PA = [["L-05", "Vibramente Studio", 34, 46], ["L-06", "Yoga", 46, 53], ["L-07", "Wellness", 53, 60], ["L-08", "Longevity", 60, 67]];
+for (const lv of [0, 1]) {
+  const b = lv * 3.6, top = b + 3.3, ext = lv ? mat.extPA : mat.extPB, list = lv ? PA : PB;
+  wall(13, 29, 13, 67, b, top, ext, { level: lv });
+  wall(13, 29, 23, 29, b, top, ext, { level: lv });
+  wall(13, 67, 23, 67, b, top, ext, { level: lv });
+  for (const y of [34, 46, 53, 60]) wall(13, y, 23, y, b, top, mat.inner, { level: lv, t: 0.15 });
+  wall(23, 29, 23, 34, b, top, ext, { level: lv });          // frente del núcleo
+  box(23.11, 30.4, 23.16, 32.6, b, b + 2.3, mat.lift, false); // puertas de ascensor
+  sign(["ASCENSOR"], 23.2, 31.5, b + 2.6, 2.0, 0.42, "E", "#3fbf8a", "#062a1c", 256);
+  for (const [code, use, y0, y1] of list) {
+    const dc = (y0 + y1) / 2;
+    wall(23, y0, 23, y1, b, b + 3.0, glass, { level: lv, t: 0.06, gaps: [[dc - 0.9, dc + 0.9]] });
+    sign([code + " · " + use.toUpperCase()], 23.14, dc, b + 3.15, Math.min(6.4, y1 - y0 - 0.6), 0.32, "E", "#1b2421", "#ffffff", 768);
+    sign([use, code + " · " + (y1 - y0) * 10 + " m²"], 13.12, dc, b + 1.9, 4.2, 1.2, "E", lv ? "#d8b071" : "#1d5f4c", lv ? "#1b2421" : "#ffffff", 512);
+    // marcos de puerta
+    box(22.9, dc - 0.98, 23.1, dc - 0.9, b, b + 3.0, mat.dark); box(22.9, dc + 0.9, 23.1, dc + 0.98, b, b + 3.0, mat.dark);
+  }
+  box(22.85, 29, 23.15, 67, b + 3.0, top, mat.fascia, false);   // franja sobre vidrios
+  // columnas de galería
+  for (const y of [29.3, 35.6, 41.9, 48.2, 54.5, 60.8, 66.7]) { box(25.7, y - 0.15, 26.0, y + 0.15, b, top, mat.white); solid(25.7, y - 0.15, 26.0, y + 0.15, lv); }
+}
+box(12.9, 28.9, 26.1, 67.1, 3.3, 3.6, mat.slab);   // losa entrepiso + balcón
+box(12.8, 28.8, 26.2, 67.2, 6.9, 7.2, mat.roof);   // cubierta
+for (let i = 0; i < 6; i++) { const m = box(14.2, 31 + i * 6, 21.8, 35 + i * 6, 7.35, 7.45, M(0x1c2e4a)); m.rotation.x = -0.18; } // paneles solares
+// balcón planta alta: baranda de vidrio
+wall(26, 29, 26, 67, 3.6, 4.7, glass, { level: 1, t: 0.05 });
+box(25.95, 29, 26.05, 67, 4.7, 4.78, mat.metal);
+wall(23, 29, 26, 29, 3.6, 4.7, glass, { level: 1, t: 0.05 }); wall(23, 67, 26, 67, 3.6, 4.7, glass, { level: 1, t: 0.05 });
+// rótulos principales
+sign(["PLAZA VIBRAMENTE"], 18, 28.85, 5.2, 9, 1.2, "N", "#1b2421", "#3fbf8a", 1024);
+sign(["PLAZA VIBRAMENTE"], 18, 67.15, 5.2, 9, 1.2, "S", "#1b2421", "#3fbf8a", 1024);
+// pisos planta alta
+const floorsPA = [0xc9a77a, 0x9fb7c9, 0xd9cdb8, 0xe5e5e0];
+PA.forEach(([, , y0, y1], i) => { const f = new T.Mesh(new T.PlaneGeometry(9.8, y1 - y0 - 0.15), M(floorsPA[i])); f.rotation.x = -Math.PI / 2; f.position.set(X(18), 3.61, Z((y0 + y1) / 2)); f.receiveShadow = true; scene.add(f); });
+{ const f = new T.Mesh(new T.PlaneGeometry(3, 38), M(0xdcd6c9)); f.rotation.x = -Math.PI / 2; f.position.set(X(24.5), 3.61, Z(48)); f.receiveShadow = true; scene.add(f); }
+
+// mobiliario de locales
+function item(x0, y0, x1, y1, h0, h1, m, lv) { box(x0, y0, x1, y1, h0, h1, m); solid(x0, y0, x1, y1, lv); }
+for (const y of [36, 38.5, 41, 43.5]) item(13.6, y, 15.6, y + 0.9, 0, 1.4, mat.dark, 0);     // gym: trotadoras
+item(18, 36, 21.5, 37, 0, 2.1, mat.metal, 0); item(18, 42.5, 21.5, 43.5, 0, 2.1, mat.metal, 0); // racks
+function table(x, y, h, lv, r = 0.45) {
+  addMesh(new T.CylinderGeometry(r, r, 0.05, 16), mat.wood2, x, h + 0.75, y);
+  addMesh(new T.CylinderGeometry(0.05, 0.05, 0.75, 8), mat.dark, x, h + 0.375, y); solid(x - r, y - r, x + r, y + r, lv);
+}
+for (const [x, y] of [[15.5, 48], [19, 48], [15.5, 51], [19, 51]]) table(x, y, 0, 0);
+for (const y of [55, 57.6]) item(14, y, 16, y + 0.7, 0, 0.75, M(0xe9eef0), 0);                  // camillas
+for (const y of [61.5, 64.3]) { const c = addMesh(new T.CylinderGeometry(0.7, 0.7, 2.2, 18), M(0xdfe4ea), 16, 0.7, y); c.rotation.z = Math.PI / 2; solid(14.9, y - 0.7, 17.1, y + 0.7, 0); }
+function mats(y0, y1, b) { let k = 0; for (let y = y0 + 1.2; y < y1 - 1; y += 1.4) for (let x = 14.6; x < 21.5; x += 2.4) { box(x, y - 0.3, x + 1.8, y + 0.3, b, b + 0.02, M([0xe0703f, 0x5b7fd6, 0x3fa38a, 0xc94f86][k++ % 4]), false); } }
+mats(34, 46, 3.61); mats(46, 53, 3.61);
+box(13.12, 36, 13.16, 44, 3.9, 6.3, M(0xd7e3ea, { emissive: 0x223038 }), false); // espejo studio
+for (const y of [55, 58]) item(14.5, y, 16.5, y + 0.8, 3.6, 4.1, M(0xf2efe8), 1);
+for (const y of [61.8, 64.6]) { addMesh(new T.ConeGeometry(0.5, 1.4, 8), mat.leaf1, 21.5, 3.6 + 0.7, y); solid(21, y - 0.5, 22, y + 0.5, 1); }
+for (const y of [62, 64.8]) item(14.2, y, 15.4, y + 1.1, 3.6, 4.6, M(0xbfc8cf), 1);
+
+// ------------------------------------------------------------ pizzería
+wall(8, 10, 24, 10, 0, 2.6, mat.pzWall, { gaps: [[14, 18]] });
+wall(8, 20, 24, 20, 0, 2.6, mat.pzWall, { gaps: [[20, 22]] });
+wall(8, 10, 8, 20, 0, 2.6, mat.pzWall);
+wall(24, 10, 24, 20, 0, 2.6, mat.pzWall, { gaps: [[14, 16]] });
+box(7.9, 9.9, 24.1, 20.1, 2.6, 4.2, mat.pzBand); box(7.7, 9.7, 24.3, 20.3, 4.2, 4.45, mat.roof);
+// vidrios a ambos lados de la puerta norte
+wall(9, 10.06, 13.6, 10.06, 0.6, 2.4, glass, { collide: false, t: 0.04 }); wall(18.4, 10.06, 23, 10.06, 0.6, 2.4, glass, { collide: false, t: 0.04 });
+sign(["PIZZERÍA"], 16, 9.85, 3.4, 7, 1.0, "N", null, "#ffffff", 768);
+sign(["PIZZERÍA"], 24.15, 17, 3.4, 5, 0.9, "E", null, "#ffffff", 768);
+{ const o = addMesh(new T.SphereGeometry(1.3, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(0xa4502c), 10.4, 0, 12.4); solid(9.1, 11.1, 11.7, 13.7); }
+item(9, 17.6, 15, 18.4, 0, 1.1, M(0x3c2f27), 0);
+for (const [x, y] of [[14, 12.5], [17.5, 12.5], [21, 12.5], [17.5, 15.5], [21, 15.5]]) table(x, y, 0, 0, 0.5);
+// pérgola curva sobre la terraza
+for (let i = 1; i < 16; i++) {
+  const x = 8 + i, yEdge = 10 - 4.4 * Math.sin(Math.PI * i / 16);
+  box(x - 0.06, yEdge, x + 0.06, 10, 2.95, 3.12, mat.wood, true);
+}
+for (let i = 0; i < 32; i++) {
+  const xa = 8 + i * 0.5, xb = xa + 0.5, ya = 10 - 4.4 * Math.sin(Math.PI * (xa - 8) / 16), yb = 10 - 4.4 * Math.sin(Math.PI * (xb - 8) / 16);
+  const m = addMesh(new T.BoxGeometry(Math.hypot(xb - xa, yb - ya) + 0.05, 0.22, 0.14), mat.wood, (xa + xb) / 2, 3.12, (ya + yb) / 2);
+  m.rotation.y = -Math.atan2(yb - ya, xb - xa);
+}
+for (const i of [3, 8, 13]) { const x = 8 + i, ye = 10 - 4.4 * Math.sin(Math.PI * i / 16); box(x - 0.1, ye - 0.1, x + 0.1, ye + 0.1, 0, 3.0, mat.wood); solid(x - 0.1, ye - 0.1, x + 0.1, ye + 0.1); }
+for (const [x, y] of [[11.5, 8.3], [16, 7.2], [20.5, 8.3]]) table(x, y, 0, 0, 0.5);
+
+// ------------------------------------------------------------ cancha fútbol 7
+const netTex = (function () {
+  const c = document.createElement("canvas"); c.width = c.height = 32; const n = c.getContext("2d");
+  n.strokeStyle = "rgba(235,240,240,0.75)"; n.lineWidth = 2; n.strokeRect(0, 0, 32, 32);
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+})();
+const netMat = new T.MeshBasicMaterial({ map: netTex, transparent: true, side: T.DoubleSide, depthWrite: false, fog: true });
+function fence(x0, y0, x1, y1, gaps, H = 4) {
+  const horiz = y0 === y1; const a0 = horiz ? x0 : y0, a1 = horiz ? x1 : y1;
+  let pcs = [[a0, a1]];
+  for (const [ga, gb] of gaps) { const np = []; for (const [p, q] of pcs) { if (gb <= p || ga >= q) { np.push([p, q]); continue; } if (ga > p) np.push([p, ga]); if (gb < q) np.push([gb, q]); } pcs = np; }
+  for (const [p, q] of pcs) {
+    const L = q - p, geo = new T.PlaneGeometry(L, H);
+    const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L / 0.5, uv.getY(i) * H / 0.5);
+    const m = new T.Mesh(geo, netMat);
+    if (horiz) { m.position.set(X((p + q) / 2), H / 2, Z(y0)); seg(p, y0, q, y0, 0, 0.1); box(p, y0 - 0.04, q, y0 + 0.04, H - 0.06, H, mat.pole, false); }
+    else { m.rotation.y = Math.PI / 2; m.position.set(X(x0), H / 2, Z((p + q) / 2)); seg(x0, p, x0, q, 0, 0.1); box(x0 - 0.04, p, x0 + 0.04, q, H - 0.06, H, mat.pole, false); }
+    scene.add(m);
+    for (let a = p; a <= q + 0.01; a += Math.max(2.5, L / Math.ceil(L / 3))) {
+      const px = horiz ? a : x0, py = horiz ? y0 : a; addMesh(new T.CylinderGeometry(0.05, 0.05, H, 6), mat.pole, px, H / 2, py);
+    }
+  }
+}
+fence(32, 6, 88, 6, []); fence(32, 60, 88, 60, [[58, 62]]); fence(32, 6, 32, 60, [[31, 35]]); fence(88, 6, 88, 60, []);
+function goal(x, dir) {
+  const wmat = mat.white;
+  addMesh(new T.CylinderGeometry(0.06, 0.06, 2, 8), wmat, x, 1, 30); addMesh(new T.CylinderGeometry(0.06, 0.06, 2, 8), wmat, x, 1, 36);
+  box(x - 0.06, 30, x + 0.06, 36, 1.94, 2.06, wmat);
+  const back = x - dir * 1.2; const n1 = new T.Mesh(new T.PlaneGeometry(6, 2), netMat); n1.rotation.y = Math.PI / 2; n1.position.set(X(back), 1, Z(33)); scene.add(n1);
+  solid(Math.min(x, back), 30, Math.max(x, back), 36);
+}
+goal(34, 1); goal(86, -1);
+for (let s = 0; s < 3; s++) box(45, 10.5 - s * 1.5, 75, 12 - s * 1.5, 0, 0.45 * (s + 1), M(s % 2 ? 0xbcb6a8 : 0xc9c3b5));
+solid(45, 7.5, 75, 12);
+for (const x0 of [50, 64]) { item(x0, 54.5, x0 + 6, 55.1, 0, 0.45, mat.wood, 0); box(x0, 55.6, x0 + 6, 56, 0, 2.2, glass, false); box(x0, 54.4, x0 + 6, 56, 2.2, 2.28, mat.metal, false); }
+for (const [x, y] of [[32.6, 6.6], [87.4, 6.6], [32.6, 59.4], [87.4, 59.4], [60, 6.6], [60, 59.4]]) {
+  addMesh(new T.CylinderGeometry(0.12, 0.18, 12, 8), mat.pole, x, 6, y); solid(x - 0.2, y - 0.2, x + 0.2, y + 0.2);
+  box(x - 0.7, y - 0.25, x + 0.7, y + 0.25, 11.6, 12.1, mat.lamp, false);
+}
+
+// ------------------------------------------------------------ container café
+const CC = [[39, 88.5, 51.2, 90.94, 0x1f5f7a], [51.2, 88.5, 63.4, 90.94, 0xe0a03a], [39, 90.94, 51.2, 93.38, 0x2d7a5a], [51.2, 90.94, 63.4, 93.38, 0xc4473a]];
+for (const [x0, y0, x1, y1, c] of CC) box(x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02, 0, 2.6, M(c, { map: corr }));
+solid(39, 88.5, 63.4, 93.38);
+box(41, 88.42, 49.5, 88.5, 0.95, 2.2, M(0x161b1d), false); box(53, 88.42, 61.5, 88.5, 0.95, 2.2, M(0x161b1d), false);
+box(40.5, 87.6, 49.5, 88.5, 0.9, 1.0, mat.wood2); box(52.5, 87.6, 61.9, 88.5, 0.9, 1.0, mat.wood2);
+{ const aw = box(40, 86.9, 62.4, 88.5, 2.45, 2.55, M(0xf4efe6)); aw.rotation.x = 0.12; }
+sign(["CONTAINER CAFÉ"], 51.2, 89.6, 3.3, 9, 1.1, "N", "#1b2421", "#e9c46a", 1024);
+box(46.7, 89.5, 55.7, 89.6, 2.6, 3.9, M(0x1b2421));
+for (const [x, y] of [[39, 83.2], [45, 83.2], [51, 83.2], [57, 83.2], [63, 83.2], [42, 85.6], [60, 85.6]]) {
+  table(x, y, 0, 0, 0.5); addMesh(new T.CylinderGeometry(0.03, 0.03, 1.7, 6), mat.metal, x, 1.6, y);
+  addMesh(new T.ConeGeometry(1.4, 0.5, 8), M(0xf3ece0), x, 2.5, y);
+}
+
+// ------------------------------------------------------------ servicios, árboles, autos
+item(74, 88, 86, 94, 0, 3, mat.serv, 0); sign(["SERVICIOS"], 80, 87.95, 2.2, 4, 0.6, "N", "#1b2421", "#ffffff", 512);
+function tree(x, y, s = 1, lv = 0) {
+  addMesh(new T.CylinderGeometry(0.14 * s, 0.2 * s, 2.4 * s, 7), mat.trunk, x, 1.2 * s, y);
+  addMesh(new T.IcosahedronGeometry(1.7 * s, 0), mat.leaf1, x, 3.2 * s, y);
+  addMesh(new T.IcosahedronGeometry(1.15 * s, 0), mat.leaf2, x + 0.5 * s, 4.1 * s, y - 0.3 * s);
+  solid(x - 0.25, y - 0.25, x + 0.25, y + 0.25, lv);
+}
+for (const [x, y] of [[3.5, 9], [3.5, 15], [3.5, 21], [40, 2.5], [50, 2.5], [60, 2.5], [70, 2.5], [80, 2.5], [86.5, 2.5], [6, 83], [6, 95], [30, 83], [30, 95], [12, 96], [24, 96], [68, 83], [72, 96.5], [67.5, 92], [3.5, 3]]) tree(x, y, 0.85 + rnd() * 0.35);
+const CARC = [0xd9d9d9, 0x2b2f36, 0x8e1f1f, 0x1f3f8e, 0xf2f2f2, 0x6c7378, 0x1d5f4c, 0xc7a05a];
+function car(x, y, rotated) {
+  const c = CARC[Math.floor(rnd() * CARC.length)];
+  const w = 1.8, l = 4.3, bx = rotated ? l : w, by = rotated ? w : l;
+  box(x - bx / 2, y - by / 2, x + bx / 2, y + by / 2, 0.3, 1.0, M(c));
+  const cx = rotated ? l * 0.55 : w * 0.9, cy = rotated ? w * 0.9 : l * 0.55;
+  box(x - cx / 2, y - cy / 2, x + cx / 2, y + cy / 2, 1.0, 1.5, M(0x1e262c));
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    const wx = rotated ? sx * l * 0.32 : sx * w * 0.45, wy = rotated ? sy * w * 0.45 : sy * l * 0.32;
+    box(x + wx - 0.15, y + wy - 0.3, x + wx + 0.15, y + wy + 0.3, 0, 0.62, mat.dark, false);
+  }
+  solid(x - bx / 2, y - by / 2, x + bx / 2, y + by / 2);
+}
+for (let i = 0; i < 22; i++) if (rnd() < 0.5) car(32 + (i + 0.5) * 2.5, 64.6, false);
+for (let i = 0; i < 34; i++) if (i !== 6 && rnd() < 0.45) car(2 + (i + 0.5) * 2.5, 75.4, false);
+for (let i = 0; i < 15; i++) if (rnd() < 0.5) car(4.6, 29 + (i + 0.5) * 2.5, true);
+
+// ------------------------------------------------------------ contexto: casas vecinas y montañas
+for (let i = 0; i < 46; i++) {
+  let x, y, tries = 0;
+  do { x = -120 + rnd() * 330; y = -40 + rnd() * 260; tries++; } while (tries < 40 && ((x > -12 && x < 102 && y > -20 && y < 110) || (y > -18 && y < 2)));
+  const w = 7 + rnd() * 8, d = 7 + rnd() * 6, h = 2.8 + rnd() * 3.5;
+  box(x, y, x + w, y + d, 0, h, M([0xeee4d2, 0xe9d8c1, 0xdfe3e6, 0xf3efe7, 0xd9c7a7][i % 5]));
+  const r = addMesh(new T.ConeGeometry(Math.hypot(w, d) / 2 * 1.02, 2.2, 4), M([0xa2492e, 0x7a3b2a, 0x8b8f93][i % 3], { flatShading: true }), x + w / 2, h + 1.1, y + d / 2);
+  r.rotation.y = Math.PI / 4; r.scale.set(w / Math.hypot(w, d) * 1.41, 1, d / Math.hypot(w, d) * 1.41);
+}
+for (let i = 0; i < 26; i++) { const x = -60 + rnd() * 210, y = -45 + rnd() * 200; if (!(x > -10 && x < 100 && y > -20 && y < 108)) tree(x, y, 1 + rnd() * 0.6); }
+for (let i = 0; i < 54; i++) {
+  const a = i / 54 * Math.PI * 2 + rnd() * 0.08, rr = 700 + rnd() * 300, h = 90 + rnd() * 200;
+  const m = new T.Mesh(new T.ConeGeometry(170 + rnd() * 150, h, 7), M([0x7d9488, 0x889d92, 0x72897f, 0x93a69b][i % 4], { flatShading: true }));
+  m.position.set(Math.cos(a) * rr, h / 2 - 2, Math.sin(a) * rr); m.rotation.y = rnd() * 3; scene.add(m);
+}
+
+// ------------------------------------------------------------ etiquetas
+label("CANCHA FÚTBOL 7", "3,024 m² · juego 52 × 38 m", 60, 33, 8);
+label("PLAZA COMERCIAL", "2 pisos · 8 locales · 988 m²", 19.5, 48, 10.5);
+label("PIZZERÍA", "160 m² + terraza", 16, 15, 7);
+label("CONTAINER CAFÉ", "119 m² + deck 210 m²", 51, 91, 6);
+label("JARDÍN VIBRA", "yoga al aire libre · 576 m²", 18, 89, 4);
+label("PARQUEADEROS", "71 puestos · 3 PcD", 60, 70, 4.2);
+
+// ------------------------------------------------------------ jugador
+const pos = { x: 29, y: -3 };
+let yaw = Math.PI, pitch = -0.04, level = 0, mode = "walk", alt = 40, eye = 1.65, bobT = 0;
+let lifting = null, started = false;
+const keys = {};
+const joy = { x: 0, y: 0 };
+const VIEWS = {
+  entrada: { x: 29, y: -3, yaw: Math.PI, pitch: -0.04, level: 0 },
+  plaza: { x: 24.6, y: 70.5, yaw: 0, pitch: 0, level: 0 },
+  alta: { x: 24.6, y: 33, yaw: -Math.PI / 2 - 0.5, pitch: -0.12, level: 1 },
+  cancha: { x: 60, y: 57, yaw: 0, pitch: 0.02, level: 0 },
+  cafe: { x: 51, y: 79.2, yaw: Math.PI, pitch: -0.05, level: 0 },
+  jardin: { x: 22, y: 82, yaw: Math.PI - 0.5, pitch: -0.15, level: 0 }
+};
+function setView(v) {
+  mode = "walk"; $("#mode").classList.remove("on"); $("#mode").textContent = "Dron";
+  pos.x = v.x; pos.y = v.y; yaw = v.yaw; pitch = v.pitch; level = v.level; eye = level * 3.6 + 1.65; resolve(pos, level);
+}
+function setFly(on) {
+  if (on) { mode = "fly"; alt = Math.max(eye, 35); if (alt === 35) { pitch = -0.55; } $("#mode").classList.add("on"); $("#mode").textContent = "Dron activo"; }
+  else { mode = "walk"; level = 0; eye = 1.65; pitch = 0; if (pos.x > 13 && pos.x < 23 && pos.y > 29 && pos.y < 67) pos.x = 24.6; resolve(pos, 0); $("#mode").classList.remove("on"); $("#mode").textContent = "Dron"; }
+}
+document.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => { setView(VIEWS[b.dataset.v]); canvas.focus(); }));
+$("#mode").addEventListener("click", () => { setFly(mode !== "fly"); canvas.focus(); });
+$("#labels").addEventListener("click", (e) => { labelGroup.visible = !labelGroup.visible; e.currentTarget.classList.toggle("on", labelGroup.visible); canvas.focus(); });
+
+function inLift() { return mode === "walk" && !lifting && pos.x >= 23 && pos.x <= 26.2 && pos.y >= 29 && pos.y <= 34.5; }
+function useLift() {
+  if (!inLift()) return;
+  const to = level ? 0 : 1; lifting = true; $("#fade").style.opacity = 1;
+  setTimeout(() => { level = to; eye = to * 3.6 + 1.65; pos.x = Math.max(23.6, Math.min(25.4, pos.x)); resolve(pos, level); $("#fade").style.opacity = 0; setTimeout(() => { lifting = null; }, 300); }, 550);
+}
+$("#liftBtn").addEventListener("click", () => { useLift(); canvas.focus(); });
+
+// teclado
+const MOVE_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "KeyQ", "KeyC", "ShiftLeft", "ShiftRight"];
+addEventListener("keydown", (e) => {
+  if (e.target && e.target.tagName === "BUTTON" && (e.code === "Space" || e.code === "Enter")) return;
+  keys[e.code] = true;
+  if (MOVE_KEYS.includes(e.code)) e.preventDefault();
+  if (e.code === "KeyE" && mode === "walk") useLift();
+});
+addEventListener("keyup", (e) => { keys[e.code] = false; });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+
+// ratón
+const SENS = 0.0024;
+let drag = null;
+function look(dx, dy) { yaw -= dx * SENS; pitch -= dy * SENS; pitch = Math.max(-1.45, Math.min(1.45, pitch)); }
+canvas.addEventListener("mousedown", (e) => {
+  canvas.focus();
+  if (!started) return;
+  drag = { x: e.clientX, y: e.clientY, moved: 0 };
+});
+addEventListener("mouseup", () => {
+  if (drag && drag.moved < 4 && !isTouch && document.pointerLockElement !== canvas) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  drag = null;
+});
+addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement === canvas) { look(e.movementX, e.movementY); return; }
+  if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; look(dx * 1.6, dy * 1.6); }
+});
+
+// táctil: joystick + arrastrar para mirar
+const joyEl = $("#joy"), knob = $("#knob");
+let joyId = null, joyC = null; const lookTouches = {};
+joyEl.addEventListener("touchstart", (e) => {
+  e.preventDefault(); const t = e.changedTouches[0]; joyId = t.identifier;
+  const r = joyEl.getBoundingClientRect(); joyC = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; moveJoy(t);
+}, { passive: false });
+function moveJoy(t) {
+  let dx = t.clientX - joyC.x, dy = t.clientY - joyC.y; const d = Math.hypot(dx, dy), m = 46;
+  if (d > m) { dx = dx / d * m; dy = dy / d * m; }
+  joy.x = dx / m; joy.y = dy / m; knob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+addEventListener("touchmove", (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) { moveJoy(t); e.preventDefault(); }
+    else if (lookTouches[t.identifier]) { const l = lookTouches[t.identifier]; look((t.clientX - l.x) * 2.2, (t.clientY - l.y) * 2.2); l.x = t.clientX; l.y = t.clientY; e.preventDefault(); }
+  }
+}, { passive: false });
+canvas.addEventListener("touchstart", (e) => { e.preventDefault(); for (const t of e.changedTouches) lookTouches[t.identifier] = { x: t.clientX, y: t.clientY }; }, { passive: false });
+function endTouch(e) {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) { joyId = null; joy.x = joy.y = 0; knob.style.transform = ""; }
+    delete lookTouches[t.identifier];
+  }
+}
+addEventListener("touchend", endTouch); addEventListener("touchcancel", endTouch);
+
+// ------------------------------------------------------------ minimapa
+const map = $("#map"), mg = map.getContext("2d");
+const MW = map.width, MH = map.height;
+const mapBase = document.createElement("canvas"); mapBase.width = MW; mapBase.height = MH;
+(function () {
+  const b = mapBase.getContext("2d"); b.drawImage(G, 0, 0, MW, MH);
+  const sx = MW / 90, sy = MH / 100;
+  b.fillStyle = "rgba(20,26,24,0.85)";
+  for (const r of [[13, 29, 23, 67], [8, 10, 24, 20], [39, 88.5, 63.4, 93.4], [74, 88, 86, 94]]) b.fillRect(r[0] * sx, r[1] * sy, (r[2] - r[0]) * sx, (r[3] - r[1]) * sy);
+  b.strokeStyle = "#b3261e"; b.lineWidth = 2; b.strokeRect(1, 1, MW - 2, MH - 2);
+})();
+function drawMap() {
+  mg.clearRect(0, 0, MW, MH); mg.drawImage(mapBase, 0, 0);
+  const sx = MW / 90, sy = MH / 100;
+  const px = Math.max(4, Math.min(MW - 4, pos.x * sx)), py = Math.max(4, Math.min(MH - 4, pos.y * sy));
+  mg.save(); mg.translate(px, py); mg.rotate(-yaw + Math.PI);
+  mg.fillStyle = "rgba(63,191,138,0.28)"; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 36, Math.PI / 2 - 0.6, Math.PI / 2 + 0.6); mg.fill();
+  mg.fillStyle = level ? "#e9c46a" : "#3fbf8a"; mg.strokeStyle = "#062a1c"; mg.lineWidth = 2;
+  mg.beginPath(); mg.moveTo(0, 11); mg.lineTo(-7, -7); mg.lineTo(0, -3); mg.lineTo(7, -7); mg.closePath(); mg.fill(); mg.stroke();
+  mg.restore();
+}
+map.addEventListener("click", (e) => {
+  const r = map.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 90, y = (e.clientY - r.top) / r.height * 100;
+  setFly(false); pos.x = x; pos.y = y;
+  if (x > 13 && x < 23 && y > 29 && y < 67) { /* dentro de un local: válido */ }
+  if (x > 39 && x < 63.4 && y > 88.5 && y < 93.4) pos.y = 87.4;
+  if (x > 74 && x < 86 && y > 88 && y < 94) pos.y = 87.4;
+  if (x > 45 && x < 75 && y > 7.5 && y < 12) pos.y = 12.6;
+  resolve(pos, 0); canvas.focus();
+});
+
+// ------------------------------------------------------------ zona actual
+const inR = (x, y, x0, y0, x1, y1) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+function zoneName(x, y) {
+  if (mode === "fly") return "Vista de dron";
+  if (level === 1) { for (const [c, u, y0, y1] of PA) if (inR(x, y, 13, y0, 23, y1)) return `${c} · ${u} · planta alta`; return "Balcón · planta alta"; }
+  if (y < 0) return "Calle Antonio Arias";
+  if (inR(x, y, 13, 29, 23, 67)) { for (const [c, u, y0, y1] of PB) if (y >= y0 && y <= y1) return `${c} · ${u} · planta baja`; return "Núcleo de servicios"; }
+  if (inR(x, y, 23, 29, 26.2, 67)) return "Galería · plaza comercial";
+  if (inR(x, y, 8, 10, 24, 20)) return "Pizzería";
+  if (inR(x, y, 8, 5, 24, 10)) return "Terraza de la pizzería";
+  if (inR(x, y, 34, 14, 86, 52)) return "Cancha fútbol 7 · campo de juego";
+  if (inR(x, y, 32, 6, 88, 60)) return "Área deportiva · bandas y graderío";
+  if (inR(x, y, 36, 81, 66, 88)) return "Deck del container café";
+  if (inR(x, y, 2, 80, 34, 98)) return "Jardín Vibra";
+  if (inR(x, y, 32, 62, 88, 67) || inR(x, y, 2, 73, 88, 78) || inR(x, y, 2, 29, 7, 67)) return "Parqueaderos";
+  if (inR(x, y, 26, 0, 32, 67)) return "Vía de ingreso";
+  if (inR(x, y, 7, 22, 88, 73)) return "Vía interna";
+  if (y < 5) return "Retiro frontal";
+  if (x < 0 || x > 90 || y > 100) return "Fuera del lote";
+  return "Plaza Vibramente";
+}
+
+// ------------------------------------------------------------ bucle
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+let last = performance.now(), hudT = 0, lastZone = "";
+function update(dt) {
+  let f = 0, s = 0;
+  if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
+  if (keys.KeyD || keys.ArrowRight) s += 1; if (keys.KeyA || keys.ArrowLeft) s -= 1;
+  f -= joy.y; s += joy.x;
+  const L = Math.hypot(f, s); if (L > 1) { f /= L; s /= L; }
+  const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.95;
+  const sy = Math.sin(yaw), cy = Math.cos(yaw);
+  if (!started) { yaw += dt * 0.04; }
+  if (mode === "walk") {
+    if (!lifting && started) {
+      const sp = run ? 5 : 2.2;
+      pos.x += (-sy * f + cy * s) * sp * dt; pos.y += (-cy * f - sy * s) * sp * dt;
+      resolve(pos, level);
+      pos.x = Math.max(-40, Math.min(130, pos.x)); pos.y = Math.max(-25, Math.min(125, pos.y));
+      if (L > 0.05) bobT += dt * (run ? 11 : 7.5);
+    }
+    const bob = Math.sin(bobT) * 0.035 * (L > 0.05 ? 1 : 0);
+    camera.position.set(X(pos.x), eye + bob, Z(pos.y));
+  } else {
+    const sp = run ? 32 : 14;
+    pos.x += (-sy * f + cy * s) * sp * dt; pos.y += (-cy * f - sy * s) * sp * dt;
+    if (keys.Space || keys.KeyE) alt += sp * 0.7 * dt; if (keys.KeyQ || keys.KeyC) alt -= sp * 0.7 * dt;
+    alt = Math.max(2, Math.min(180, alt));
+    pos.x = Math.max(-150, Math.min(240, pos.x)); pos.y = Math.max(-150, Math.min(250, pos.y));
+    camera.position.set(X(pos.x), alt, Z(pos.y));
+  }
+  camera.rotation.y = yaw; camera.rotation.x = pitch;
+  hudT += dt;
+  if (hudT > 0.1) {
+    hudT = 0; drawMap();
+    const z = zoneName(pos.x, pos.y); if (z !== lastZone) { $("#zone").textContent = z; lastZone = z; }
+    const lvTxt = mode === "fly" ? `altura ${alt.toFixed(0)} m` : (level ? "nivel +3.60" : "nivel ±0.00");
+    $("#coords").textContent = `x ${pos.x.toFixed(1)} m · y ${pos.y.toFixed(1)} m · ${lvTxt}`;
+    const showLift = inLift();
+    $("#lift").hidden = !showLift;
+    if (showLift) { $("#liftTxt").textContent = isTouch ? "Ascensor" : "Ascensor · pulsa E"; $("#liftBtn").textContent = level ? "Bajar a planta baja" : "Subir a planta alta"; }
+  }
+}
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
+  update(dt); renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+$("#start").addEventListener("click", () => {
+  started = true; $("#intro").hidden = true; setView(VIEWS.entrada); canvas.focus();
+  if (!isTouch) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+});
+// vista inicial detrás del cartel de bienvenida: aérea sobre la calle
+pos.x = -18; pos.y = -32; mode = "fly"; alt = 42; yaw = Math.atan2(-(45 - -18), -(50 - -32)); pitch = -0.42;
+requestAnimationFrame(frame);
+window.__vib = { segs, scene, VIEWS, shot: () => { update(0.016); renderer.render(scene, camera); return canvas.toDataURL("image/jpeg", 0.85); }, setView, setFly, useLift, look: (y, p) => { yaw = y; pitch = p; }, alt: (a) => { alt = a; } };
+})();
+</script>
