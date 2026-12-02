@@ -6,3 +6,4 @@ __pycache__/
 Plaza_Vibramente_miniatura.png
 vista-general-sketchup.jpg
 recorrido/*.jpg
+!recorrido/portada_video.jpg
